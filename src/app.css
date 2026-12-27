@@ -1,0 +1,579 @@
+/* A pinboard of friends, drawn by hand. Coral is the rumour, white is the truth. */
+:root {
+  --ground: #ffd23f;
+  --ink: #2b1d14;
+  --font: 'Shantell Sans Variable', system-ui, sans-serif;
+  --display: 'Shantell Sans Variable', system-ui, sans-serif;
+  --bar-weight: 700;
+  --tag: #2b1d14;
+  --tag-ink: #ffd23f;
+  --focus: #2b1d14;
+  --rumour: #e5391f;
+  --calm: #ffe894;
+  --round: 1.5rem;
+}
+
+.page {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  overflow: clip;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.bar-name {
+  font-size: 1.375rem;
+}
+
+.count {
+  display: flex;
+  align-items: center;
+  gap: 0.125rem;
+  min-height: 2.75rem;
+  padding: 0 0.375rem 0 0.75rem;
+  border-radius: 1.375rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.count .icon {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+@media (hover: hover) {
+  .count:hover {
+    background: color-mix(in srgb, currentColor 12%, transparent);
+  }
+}
+
+.table {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template: 'story' auto 'board' minmax(0, 1fr) 'foot' auto / minmax(0, 1fr);
+  gap: 0.75rem;
+  padding: 0.125rem 1rem max(1rem, env(safe-area-inset-bottom));
+}
+
+.story {
+  grid-area: story;
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 0.75rem;
+  min-height: 6.25rem;
+  text-align: center;
+}
+
+.said {
+  position: relative;
+  max-width: 34rem;
+  padding: 0.5rem 1.125rem 0.625rem;
+  border: 2.5px solid var(--ink);
+  border-radius: 1.375rem 1.5rem 1.25rem 1.625rem;
+  background: var(--rumour);
+  color: #fff;
+  font: 700 clamp(1.25rem, 5.6vw, 2.125rem) / 1.2 var(--display);
+  text-wrap: balance;
+  animation: blurt 420ms cubic-bezier(0.2, 1.6, 0.4, 1);
+}
+
+.said::after {
+  content: '';
+  position: absolute;
+  top: calc(100% - 1px);
+  left: 22%;
+  width: 24px;
+  height: 18px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 18'%3E%3Cpath d='M1.5 0 4 15.5 21 0' fill='%23e5391f' stroke='%232b1d14' stroke-width='2.5' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+
+@keyframes blurt {
+  from {
+    opacity: 0;
+    scale: 0.7;
+    rotate: -3deg;
+  }
+}
+
+.truth {
+  font-size: 1.0625rem;
+  line-height: 1.3;
+}
+
+.truth b {
+  font-weight: 700;
+}
+
+.board {
+  grid-area: board;
+  position: relative;
+  min-height: 0;
+}
+
+.crowd {
+  position: absolute;
+  inset: 0;
+}
+
+.links {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.links path {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  opacity: 0.5;
+}
+
+.links .known,
+.links .half,
+.links .live {
+  stroke: var(--rumour);
+  stroke-width: 4;
+  opacity: 1;
+}
+
+.links .live,
+.links .half {
+  stroke-dasharray: 1 10;
+  stroke-width: 5.5;
+}
+
+.links .live {
+  animation: along 700ms linear infinite;
+}
+
+/* Said once, to somebody who wants to hear it twice. */
+.links .half {
+  opacity: 0.45;
+}
+
+.links .shut {
+  opacity: 0.22;
+}
+
+@keyframes along {
+  to {
+    stroke-dashoffset: -11;
+  }
+}
+
+.person {
+  position: absolute;
+  top: calc(var(--face) / -2);
+  left: calc(var(--face) / -2);
+  width: var(--face);
+  height: var(--face);
+  border-radius: 50%;
+  transform: translate(var(--x), var(--y));
+  animation: turn-up 360ms calc(var(--i) * 22ms) cubic-bezier(0.2, 1.4, 0.4, 1) backwards;
+}
+
+.person[aria-disabled='true'] {
+  cursor: default;
+}
+
+.person:focus-visible {
+  outline-offset: 4px;
+}
+
+@keyframes turn-up {
+  from {
+    opacity: 0;
+    transform: translate(var(--x), calc(var(--y) + 0.75rem)) scale(0.5);
+  }
+}
+
+.face {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  transition: scale 200ms cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+
+@media (hover: hover) {
+  .person:not([aria-disabled='true']):hover .face {
+    scale: 1.1;
+  }
+}
+
+.person:not([aria-disabled='true']):active .face {
+  scale: 0.94;
+}
+
+.disc {
+  fill: var(--calm);
+  stroke: var(--ink);
+  stroke-width: 2.6;
+  stroke-linejoin: round;
+}
+
+.heard .disc {
+  fill: var(--rumour);
+}
+
+.told .disc {
+  fill: #fff;
+}
+
+.face .hem {
+  fill: none;
+}
+
+.badge text {
+  font: 800 1.25rem / 1 var(--font);
+  font-size: 20px;
+  fill: var(--ink);
+}
+
+.badge {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: pop 320ms cubic-bezier(0.2, 1.7, 0.4, 1);
+}
+
+@keyframes pop {
+  from {
+    scale: 0;
+  }
+}
+
+/* Faces blink and breathe at their own times, so the crowd never moves together. */
+.easy .eyes,
+.uneasy .eyes {
+  transform-origin: 50px 48px;
+  animation: blink 4.6s calc(var(--i) * -0.83s) infinite;
+}
+
+@keyframes blink {
+  0%,
+  95.5%,
+  100% {
+    transform: scaleY(1);
+  }
+  97.5% {
+    transform: scaleY(0.08);
+  }
+}
+
+.face.uneasy .head {
+  animation: fidget 1.5s calc(var(--i) * -0.37s) ease-in-out infinite;
+}
+
+@keyframes fidget {
+  0%,
+  60%,
+  100% {
+    transform: none;
+  }
+  70%,
+  90% {
+    transform: translateX(-1.6px);
+  }
+  80% {
+    transform: translateX(1.6px);
+  }
+}
+
+.face.heard {
+  animation: jolt 380ms cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+
+@keyframes jolt {
+  0% {
+    transform: scale(0.8) rotate(-9deg);
+  }
+  45% {
+    transform: scale(1.22) rotate(6deg);
+  }
+}
+
+.talk {
+  transform-origin: 50px 58px;
+  animation: talk 620ms calc(var(--i) * -0.21s) infinite;
+}
+
+@keyframes talk {
+  0%,
+  100% {
+    transform: scaleY(1);
+  }
+  25% {
+    transform: scaleY(0.35);
+  }
+  50% {
+    transform: scaleY(0.85);
+  }
+  75% {
+    transform: scaleY(0.25);
+  }
+}
+
+.face.told {
+  animation: nod 460ms ease-out;
+}
+
+@keyframes nod {
+  30% {
+    transform: translateY(4px);
+  }
+  60% {
+    transform: translateY(-3px);
+  }
+}
+
+/* When it's over, the talking stops and everyone who kept out of it celebrates. */
+.over .talk {
+  animation: none;
+  transform: scaleY(0.3);
+}
+
+.over .easy .face,
+.over .told .face {
+  animation: hop 520ms calc(var(--i) * 45ms) ease-out 2;
+}
+
+@keyframes hop {
+  40% {
+    transform: translateY(-22%) scale(1.04, 1.02);
+  }
+  85% {
+    transform: translateY(0) scale(1.05, 0.94);
+  }
+}
+
+.flying {
+  position: absolute;
+  z-index: 2;
+  top: -0.75rem;
+  left: -0.875rem;
+  width: 1.75rem;
+  height: 1.5rem;
+  border: 2.5px solid var(--ink);
+  border-radius: 0.75rem 0.75rem 0.75rem 0.25rem;
+  background: var(--rumour);
+  transform: translate(var(--x2), var(--y2));
+  animation: carry 470ms cubic-bezier(0.5, 0, 0.6, 1);
+}
+
+@keyframes carry {
+  from {
+    transform: translate(var(--x1), var(--y1)) scale(0.4);
+  }
+  50% {
+    transform: translate(calc((var(--x1) + var(--x2)) / 2), calc((var(--y1) + var(--y2)) / 2)) scale(1.3);
+  }
+}
+
+.foot {
+  grid-area: foot;
+  display: grid;
+  justify-items: center;
+  align-content: end;
+  gap: 0.75rem;
+  text-align: center;
+}
+
+.note {
+  display: grid;
+  align-items: center;
+  max-width: 30rem;
+  min-height: 2.75rem;
+  font-weight: 500;
+  font-size: 1.0625rem;
+  line-height: 1.3;
+  text-wrap: balance;
+}
+
+.over .note {
+  font-weight: 700;
+  font-size: 1.1875rem;
+}
+
+.buttons {
+  display: flex;
+  justify-content: center;
+  gap: 0.625rem;
+}
+
+.buttons button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  min-height: 3rem;
+  padding: 0 1.125rem;
+  border: 2.5px solid var(--ink);
+  border-radius: 1.5rem 1.375rem 1.5625rem 1.4375rem;
+  font-weight: 650;
+  font-size: 1.0625rem;
+  white-space: nowrap;
+  transition: background-color 150ms, color 150ms, opacity 150ms, scale 150ms;
+}
+
+.buttons button:disabled {
+  opacity: 0.35;
+}
+
+.buttons button:active:not(:disabled) {
+  scale: 0.96;
+}
+
+@media (hover: hover) {
+  .buttons button:hover:not(:disabled) {
+    background: rgb(255 255 255 / 0.45);
+  }
+}
+
+.buttons .main,
+.buttons .main:hover:not(:disabled) {
+  background: var(--ink);
+  color: #fff;
+}
+
+.buttons .round {
+  flex: none;
+  width: 3rem;
+  padding: 0;
+  border-radius: 50%;
+}
+
+.sheet {
+  --sheet: #fff;
+  --sheet-ink: #2b1d14;
+  border: 3px solid var(--ink);
+}
+
+.levels {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(3rem, 1fr));
+  gap: 0.5rem;
+  margin-top: 1.25rem;
+}
+
+.levels button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 3rem;
+  border: 2.5px solid var(--ink);
+  border-radius: 0.875rem 1rem 0.8125rem 0.9375rem;
+  font-weight: 700;
+  font-size: 1.0625rem;
+}
+
+.levels .tried {
+  background: var(--calm);
+}
+
+.levels .top {
+  background: var(--ground);
+}
+
+.levels svg {
+  position: absolute;
+  top: -0.5625rem;
+  right: -0.5rem;
+  width: 1.5rem;
+  height: 1.5rem;
+  fill: var(--rumour);
+  stroke: var(--ink);
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+}
+
+.levels [aria-current='true'] {
+  background: var(--ink);
+  color: #fff;
+}
+
+/* Phones held sideways: words on the left, people on the right. */
+@media (max-height: 30rem) and (min-width: 34rem) {
+  .table {
+    grid-template: 'story board' auto 'foot board' minmax(0, 1fr) / minmax(18.5rem, 0.62fr) minmax(0, 1fr);
+    gap: 0.5rem 1rem;
+    padding-left: max(1rem, env(safe-area-inset-left));
+  }
+
+  .story {
+    justify-items: start;
+    min-height: 0;
+    text-align: left;
+  }
+
+  .said {
+    font-size: 1.375rem;
+  }
+
+  .foot {
+    justify-items: start;
+    text-align: left;
+  }
+
+  .buttons {
+    justify-content: start;
+    gap: 0.5rem;
+  }
+
+  .buttons button {
+    min-height: 2.75rem;
+    padding: 0 0.6875rem;
+    font-size: 1rem;
+  }
+
+  .buttons .round {
+    width: 2.75rem;
+    padding: 0;
+  }
+}
+
+@media (max-width: 23rem) {
+  .bar-name {
+    font-size: 1.1875rem;
+  }
+
+  .of {
+    display: none;
+  }
+
+  .buttons {
+    gap: 0.375rem;
+  }
+
+  .buttons button {
+    padding: 0 0.5rem;
+    font-size: 0.9688rem;
+  }
+
+  .buttons .round {
+    padding: 0;
+  }
+}
+
+@media (min-width: 60rem) and (min-height: 45rem) {
+  .story {
+    min-height: 7.5rem;
+  }
+
+  .truth,
+  .note,
+  .buttons button {
+    font-size: 1.1875rem;
+  }
+
+  .over .note {
+    font-size: 1.375rem;
+  }
+}
