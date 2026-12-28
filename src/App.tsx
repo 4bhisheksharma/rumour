@@ -1,12 +1,12 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
-import { burst, Face, type Mood } from './Face.tsx'
-import { catching, gather, learning, members, mostSaved, size, sleeping, spreading, type Moment } from './group.ts'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Board } from './Board.tsx'
+import { catching, gather, has, learning, members, mostSaved, size, sleeping, spreading, type Moment } from './group.ts'
 import { Bar } from './kit/Bar.tsx'
 import { Icon } from './kit/Icon.tsx'
-import { clamp } from './kit/maths.ts'
 import { recall, remember } from './kit/memory.ts'
 import { Sheet } from './kit/Sheet.tsx'
 import { share } from './kit/share.ts'
+import { useLayout } from './layout.ts'
 import { EACH, isDaily, levelAt, LEVELS, placeOf, places, today } from './levels.ts'
 import { crowd } from './people.ts'
 import { rumours } from './rumours.ts'
@@ -28,8 +28,6 @@ interface Game {
   /** The page is playing by itself, to show how it's done. */
   showing: boolean
 }
-
-const has = (set: number, person: number) => ((set >>> person) & 1) === 1
 
 function start(number: number): Game {
   return { number, past: [], now: { heard: gather(levelAt(number)).starters, told: 0, turn: 0, spreads: 0 }, phase: 'choose', passing: [], showing: false }
@@ -55,41 +53,6 @@ const lessons: Record<number, string> = {
   51: 'Everybody in the valley knows everybody. Take your time.',
 }
 
-/** The size of an element, kept up to date. */
-function useBox() {
-  const ref = useRef<HTMLDivElement>(null)
-  const [box, setBox] = useState({ width: 0, height: 0 })
-  useLayoutEffect(() => {
-    const element = ref.current!
-    const measure = () => setBox({ width: element.clientWidth, height: element.clientHeight })
-    measure()
-    const observer = new ResizeObserver(measure)
-    observer.observe(element)
-    return () => observer.disconnect()
-  }, [])
-  return [ref, box] as const
-}
-
-/** Fits the crowd to the board. On tall screens everyone turns a quarter, so there's always room. */
-function arrange(spots: Array<[number, number]>, { width, height }: { width: number; height: number }) {
-  if (!width || !height) return null
-  const tall = height > width
-  const [w, h] = [Math.min(width, height * 1.8), Math.min(height, width * 1.8)]
-  let face = 56
-  let places: Array<[number, number]> = []
-  for (let round = 0; round < 4; round++) {
-    const inset = face / 2 + 5
-    places = spots.map(([a, b]) => {
-      const [x, y] = tall ? [b, a] : [a, b]
-      return [(width - w) / 2 + inset + x * (w - inset * 2), (height - h) / 2 + inset + y * (h - inset * 2)]
-    })
-    let near = Infinity
-    for (let i = 0; i < places.length; i++) for (let j = i + 1; j < places.length; j++) near = Math.min(near, Math.hypot(places[i][0] - places[j][0], places[i][1] - places[j][1]))
-    face = clamp(near * 0.74, 40, Math.max(104, Math.min(w, h) * 0.24))
-  }
-  return { face, places }
-}
-
 const star = 'M12 2.6l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.5l-5.9 3.1 1.2-6.5L2.5 9.5l6.6-.9Z'
 
 export default function App() {
@@ -98,7 +61,6 @@ export default function App() {
   const [choosing, setChoosing] = useState(false)
   const [about, setAbout] = useState(false)
   const [shared, setShared] = useState(false)
-  const [board, box] = useBox()
   const timers = useRef<number[]>([])
   const waiting = useRef<number | null>(null)
   /** Whom to tell next while the page shows how it's done. */
@@ -108,7 +70,7 @@ export default function App() {
   const level = levelAt(number)
   const group = useMemo(() => gather(level), [level])
   const people = useMemo(() => crowd(level.seed, level.people), [level])
-  const layout = useMemo(() => arrange(group.spots, box), [group, box])
+  const { board, layout, pan } = useLayout(group)
 
   const place = placeOf(number)
   const everyone = (1 << level.people) - 1
@@ -164,8 +126,6 @@ export default function App() {
     setShared(false)
     setGame(start(next))
   }
-
-  const pan = (person: number) => (layout && box.width ? (layout.places[person][0] / box.width) * 1.5 - 0.75 : 0)
 
   function finish(round: Round, shown: boolean) {
     const kept = level.people - size(round.heard)
@@ -294,9 +254,6 @@ export default function App() {
   else if (!waves) note = dozing && spreading(group, now.heard, now.told) ? 'Quiet for now, but somebody’s about to wake up.' : 'It has nowhere left to go.'
   else note = waves === 1 ? 'One friend is about to hear it.' : `${waves} friends are about to hear it. You can talk to one.`
 
-  const mood = (person: number): Mood =>
-    has(now.heard, person) ? 'heard' : has(now.told, person) ? 'told' : has(dozing, person) && phase !== 'over' ? 'asleep' : has(risk, person) && phase !== 'over' ? 'uneasy' : 'easy'
-  const described = { easy: 'hasn’t heard it', uneasy: 'about to hear it', heard: 'believes the rumour', told: 'knows the truth', asleep: 'asleep' }
   const title = number === today() ? 'Today' : number <= LEVELS ? `${number}` : isDaily(number) ? 'Another day' : `No. ${number}`
 
   return (
@@ -327,59 +284,18 @@ export default function App() {
 
         <div className="board" ref={board}>
           {layout && (
-            <div className="crowd" key={number} style={{ '--face': `${layout.face}px` } as CSSProperties}>
-              <svg className="links" aria-hidden="true">
-                {group.links.map(([a, b]) => {
-                  // Lines run from whoever knows to whoever doesn't, so the dashes move the right way.
-                  const [from, to] = has(now.heard, b) && !has(now.heard, a) ? [b, a] : [a, b]
-                  const [[x1, y1], [x2, y2]] = [layout.places[from], layout.places[to]]
-                  const bend = ((a * 7 + b * 13) % 5) - 2
-                  const way = has(now.heard, from) ? (has(now.heard, to) ? 'known' : has(now.told, to) ? 'shut' : has(risk, to) ? 'live' : 'half') : 'quiet'
-                  return <path key={`${a} ${b}`} className={way} d={`M${x1} ${y1}Q${(x1 + x2) / 2 - (y2 - y1) * 0.035 * bend} ${(y1 + y2) / 2 + (x2 - x1) * 0.035 * bend} ${x2} ${y2}`} />
-                })}
-              </svg>
-              {passing.map(([from, to]) => (
-                <span
-                  key={`truth ${to}`}
-                  className="flying truly"
-                  style={{ '--x1': `${layout.places[from][0]}px`, '--y1': `${layout.places[from][1]}px`, '--x2': `${layout.places[to][0]}px`, '--y2': `${layout.places[to][1]}px` } as CSSProperties}
-                />
-              ))}
-              {phase === 'spreading' &&
-                group.links.flatMap(([a, b]) =>
-                  [
-                    [a, b],
-                    [b, a],
-                  ]
-                    .filter(([from, to]) => has(now.heard, from) && has(risk, to))
-                    .map(([from, to]) => (
-                      <span
-                        key={`${from} ${to}`}
-                        className="flying"
-                        style={{ '--x1': `${layout.places[from][0]}px`, '--y1': `${layout.places[from][1]}px`, '--x2': `${layout.places[to][0]}px`, '--y2': `${layout.places[to][1]}px` } as CSSProperties}
-                      />
-                    )),
-                )}
-              {people.map((person, i) => {
-                const feeling = mood(i)
-                const doubt = has(group.doubters, i) ? Math.max(1, 2 - size(group.friends[i] & now.heard)) : 0
-                const loud = has(group.helpers, i)
-                const naps = feeling === 'asleep' ? group.asleep[i] - now.turn : 0
-                return (
-                  <button
-                    key={person.name}
-                    type="button"
-                    className={`person ${feeling}`}
-                    aria-disabled={feeling === 'heard' || feeling === 'told' || feeling === 'asleep' || phase === 'over' || showing}
-                    aria-label={`${person.name}, ${described[feeling]}${naps ? ` for ${naps === 1 ? '1 more turn' : `${naps} more turns`}` : ''}${doubt && feeling !== 'heard' && feeling !== 'told' ? `, needs to hear it from ${doubt} more` : ''}${loud ? ', has a megaphone' : ''}. ${size(group.friends[i])} friends`}
-                    style={{ '--x': `${layout.places[i][0]}px`, '--y': `${layout.places[i][1]}px`, '--i': i } as CSSProperties}
-                    onClick={() => !showing && tell(i, game)}
-                  >
-                    <Face person={person} mood={feeling} needs={doubt} naps={naps} loud={loud} />
-                  </button>
-                )
-              })}
-            </div>
+            <Board
+              key={number}
+              layout={layout}
+              group={group}
+              people={people}
+              now={now}
+              passing={passing}
+              spreading={phase === 'spreading' ? risk : 0}
+              over={phase === 'over'}
+              closed={showing}
+              onPick={(person) => tell(person, game)}
+            />
           )}
         </div>
 
@@ -446,16 +362,6 @@ export default function App() {
           </p>
         </div>
       </main>
-
-      <svg className="hush" aria-hidden="true">
-        <clipPath id="in-circle">
-          <path d="M-20-20H120V56H96.6A47 47 0 0 1 3.4 56H-20Z" />
-        </clipPath>
-        <clipPath id="in-burst">
-          <path d={burst} />
-          <path d="M-20-20H120V50H-20Z" />
-        </clipPath>
-      </svg>
 
       <Sheet open={choosing} title="Choose a rumour" onClose={() => setChoosing(false)}>
         <button type="button" className="daily" aria-current={number === today()} onClick={() => choose(today())}>

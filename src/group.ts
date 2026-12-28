@@ -29,7 +29,8 @@ export interface Recipe {
   sleepers?: number
 }
 
-const has = (set: number, person: number) => (set >>> person) & 1
+/** Whether somebody is in a set of people. */
+export const has = (set: number, person: number) => ((set >>> person) & 1) === 1
 
 export const members = (set: number) => {
   const list: number[] = []

@@ -35,6 +35,7 @@ export default defineConfig({
   plugins: [react(), page()],
   // Older than Vite's default, for iPhones that stopped at iOS 15.
   build: {
+    rolldownOptions: { input: ['index.html', 'multiplayer.html'] },
     target: ['es2020', 'safari15', 'chrome100', 'firefox100'],
     // Typefaces stay files, so only the ones a page uses are fetched.
     assetsInlineLimit: (file) => (file.endsWith('.woff2') ? false : undefined),
