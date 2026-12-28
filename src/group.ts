@@ -12,6 +12,10 @@ export interface Group {
   starters: number
   /** People who only believe it once two friends have said it. */
   doubters: number
+  /** People with a megaphone: tell them the truth, and they tell all their friends. */
+  helpers: number
+  /** For each person, how many turns they sleep. Until then nobody can tell them anything. */
+  asleep: number[]
 }
 
 export interface Recipe {
@@ -21,6 +25,8 @@ export interface Recipe {
   doubters: number
   /** Friendships for each person, on average. More of them make a rumour harder to stop. */
   close: number
+  helpers?: number
+  sleepers?: number
 }
 
 const has = (set: number, person: number) => (set >>> person) & 1
@@ -86,7 +92,7 @@ function connected(people: number, links: Array<[number, number]>) {
 }
 
 /** Builds a group. The same recipe always gives the same people in the same places. */
-export function gather({ seed, people, starters, doubters, close }: Recipe): Group {
+export function gather({ seed, people, starters, doubters, close, helpers = 0, sleepers = 0 }: Recipe): Group {
   const random = seeded(seed)
   const spots = scatter(random, people)
   // Two people are friends when nobody stands between them, so lines never cross or run under a face.
@@ -115,6 +121,9 @@ export function gather({ seed, people, starters, doubters, close }: Recipe): Gro
     chosen.push(pick(random, far.slice(0, Math.max(1, Math.floor(far.length / 3)))))
   }
   const quiet = shuffle(random, everyone.filter((person) => !chosen.includes(person) && degree(person) >= 3)).slice(0, doubters)
+  const others = shuffle(random, everyone.filter((person) => !chosen.includes(person) && !quiet.includes(person) && degree(person) >= 2))
+  const loud = others.filter((person) => degree(person) >= 3 && chosen.every((one) => !((friends[one] >>> person) & 1))).slice(0, helpers)
+  const sleepy = others.filter((person) => !loud.includes(person)).slice(0, sleepers)
 
   // Stretch the crowd to the edges.
   const xs = spots.map(([x]) => x)
@@ -127,47 +136,98 @@ export function gather({ seed, people, starters, doubters, close }: Recipe): Gro
     friends,
     starters: chosen.reduce((set, person) => set | (1 << person), 0),
     doubters: quiet.reduce((set, person) => set | (1 << person), 0),
+    helpers: loud.reduce((set, person) => set | (1 << person), 0),
+    asleep: everyone.map((person) => (sleepy.includes(person) ? 2 + Math.floor(random() * 3) : 0)),
   }
 }
 
-/** Everyone who hears and believes the rumour in the next round. */
-export function catching({ people, friends, doubters }: Group, heard: number, told: number) {
+/** Later than anybody sleeps. */
+const LATE = 99
+
+/** Everyone who's asleep in a turn. */
+export function sleeping({ people, asleep }: Group, turn: number) {
+  let set = 0
+  for (let i = 0; i < people; i++) if (asleep[i] > turn) set |= 1 << i
+  return set
+}
+
+/** Everyone who hears and believes the rumour at the end of a turn. */
+export function catching(group: Group, heard: number, told: number, turn: number) {
+  const { people, friends, doubters } = group
+  const out = heard | told | sleeping(group, turn)
   let next = 0
   for (let i = 0; i < people; i++) {
-    if (has(heard | told, i)) continue
+    if (has(out, i)) continue
     const said = size(friends[i] & heard)
     if (said >= (has(doubters, i) ? 2 : 1)) next |= 1 << i
   }
   return next
 }
 
-/** The most people who can be kept out of it, or null if it takes too long to be sure. */
-export function mostSaved(group: Group, patience = 400000, from = { heard: group.starters, told: 0 }): number | null {
-  const { people, friends } = group
-  const seen = new Set<number>()
-  let best = -1
-  let left = patience
-  const degree = friends.map(size)
+/** Can anybody still hear it, now or once they're awake? */
+export const spreading = (group: Group, heard: number, told: number) => catching(group, heard, told, LATE) > 0
 
-  const look = (heard: number, told: number): boolean => {
+/** Everyone who learns the truth when you tell one person: them, and if they've got a megaphone, their friends too. */
+export function learning(group: Group, heard: number, told: number, turn: number, person: number) {
+  const { friends, helpers } = group
+  const out = heard | told | sleeping(group, turn)
+  let news = 1 << person
+  let loud = news & helpers
+  while (loud) {
+    const who = members(loud)[0]
+    const reached = friends[who] & ~(out | news)
+    news |= reached
+    loud = (loud & ~(1 << who)) | (reached & helpers)
+  }
+  return news
+}
+
+export interface Moment {
+  heard: number
+  told: number
+  turn: number
+}
+
+/** The most people who can be kept out of it, and whom to tell in each turn. Null if it takes too long to be sure. */
+export function mostSaved(group: Group, patience = 400000, from: Moment = { heard: group.starters, told: 0, turn: 0 }): { best: number; way: number[] } | null {
+  const { people, friends, helpers } = group
+  const everyone = (1 << people) - 1
+  const seen = new Set<number>()
+  const degree = friends.map(size)
+  const trail: number[] = []
+  let best = -1
+  let way: number[] = []
+  let left = patience
+
+  const look = (heard: number, told: number, turn: number): boolean => {
     if (--left < 0) return false
-    const next = catching(group, heard, told)
     const free = people - size(heard)
-    if (!next) {
-      best = Math.max(best, free)
+    if (!spreading(group, heard, told)) {
+      if (free > best) [best, way] = [free, [...trail]]
       return true
     }
-    // One of the people about to hear it can be told in time. The rest can't.
-    if (free - size(next) + 1 <= best) return true
-    const key = heard * 67108864 + told
+    const key = (heard * 4194304 + told) * 16 + Math.min(turn, 15)
     if (seen.has(key)) return true
     seen.add(key)
-    const choices = members(((1 << people) - 1) & ~(heard | told)).sort((a, b) => has(next, b) * 9 + degree[b] - (has(next, a) * 9 + degree[a]))
-    for (const person of choices) {
-      const now = told | (1 << person)
-      if (!look(heard | catching(group, heard, now), now)) return false
+    const next = catching(group, heard, told, turn)
+    const awake = members(everyone & ~(heard | told | sleeping(group, turn)))
+    if (!awake.length) return look(heard | next, told, turn + 1)
+    const moves = awake.map((person) => {
+      const news = has(helpers, person) ? learning(group, heard, told, turn, person) : 1 << person
+      return { person, news, kept: size(news & next) }
+    })
+    // Whoever is about to hear it and isn't told in time is lost.
+    const most = Math.max(...moves.map((move) => move.kept))
+    if (free - Math.max(0, size(next) - most) <= best) return true
+    moves.sort((a, b) => b.kept * 9 + size(b.news) * 2 + degree[b.person] - (a.kept * 9 + size(a.news) * 2 + degree[a.person]))
+    for (const { person, news } of moves) {
+      const now = told | news
+      trail.push(person)
+      const sure = look(heard | catching(group, heard, now, turn), now, turn + 1)
+      trail.pop()
+      if (!sure) return false
     }
     return true
   }
-  return look(from.heard, from.told) ? best : null
+  return look(from.heard, from.told, from.turn) ? { best, way } : null
 }

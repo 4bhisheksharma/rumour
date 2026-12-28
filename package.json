@@ -1,7 +1,7 @@
 {
   "name": "rumour",
   "private": true,
-  "version": "0.0.0",
+  "version": "1.0.0",
   "type": "module",
   "description": "A rumour is spreading through a group of friends. Talk to the right people before it reaches everyone.",
   "scripts": {
@@ -23,5 +23,7 @@
     "oxlint": "^1.98.0",
     "typescript": "~7.1.2",
     "vite": "^8.4.5"
-  }
+  },
+  "license": "SEE LICENSE IN LICENSE",
+  "homepage": "https://rumour.usethisweb.com"
 }

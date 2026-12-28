@@ -1,7 +1,7 @@
 import { memo, type ReactNode } from 'react'
 import type { Person, Style } from './people.ts'
 
-export type Mood = 'easy' | 'uneasy' | 'heard' | 'told'
+export type Mood = 'easy' | 'uneasy' | 'heard' | 'told' | 'asleep'
 
 const INK = '#2b1d14'
 
@@ -110,6 +110,13 @@ function Features({ mood, beard, dark }: { mood: Mood; beard: Person['beard']; d
         <path d="M41 58.5C45 65 55 65 59 58.5" fill="none" stroke={lip} strokeWidth="2.8" />
       </>
     )
+  if (mood === 'asleep')
+    return (
+      <>
+        <path d="M37.5 47C39.5 50.500 44 50.500 46 47M54 47C56 50.500 60.500 50.500 62.500 47" fill="none" stroke={brow} strokeWidth="2.6" />
+        <ellipse className="snore" cx="50" cy="61.500" rx="3.400" ry="2.800" fill="#6d1a16" />
+      </>
+    )
   return (
     <>
       <g className="eyes">
@@ -128,7 +135,7 @@ function Features({ mood, beard, dark }: { mood: Mood; beard: Person['beard']; d
   )
 }
 
-export const Face = memo(function Face({ person, mood, needs }: { person: Person; mood: Mood; needs: number }) {
+export const Face = memo(function Face({ person, mood, needs, naps, loud }: { person: Person; mood: Mood; needs: number; naps: number; loud: boolean }) {
   const { skin, hair, shirt, hat, style, glasses, beard, tika } = person
   const [back, front] = cuts[style](hat)
   const dark = skin === '#70432b' || skin === '#8f5a38'
@@ -167,10 +174,30 @@ export const Face = memo(function Face({ person, mood, needs }: { person: Person
           <path d="M76.5 82.5 81 87 90 77.5" fill="none" stroke="#fff" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
         </g>
       )}
+      {naps > 0 && (
+        <>
+          <g className="dreams">
+            <path d="M74 14H84L74 26H84" />
+            <path d="M88 1H95L88 9.500H95" />
+          </g>
+          <g className="badge" key={naps}>
+            <circle cx="83" cy="82" r="14" fill="#46558c" stroke="#fff" strokeWidth="3" />
+            <text x="83" y="89" textAnchor="middle" fill="#fff">
+              {naps}
+            </text>
+          </g>
+        </>
+      )}
+      {loud && mood !== 'told' && mood !== 'heard' && (
+        <g className="badge">
+          <circle cx="83" cy="82" r="14" fill="#fff" stroke={INK} strokeWidth="2.6" />
+          <path d="M75.500 79.500V85.500H79L86.500 90V75L79 79.500ZM78 86L79.500 90.500M90 79.500a4.500 4.500 0 0 1 0 6" fill="none" stroke={INK} strokeWidth="2.400" strokeLinecap="round" strokeLinejoin="round" />
+        </g>
+      )}
       {needs > 0 && mood !== 'told' && mood !== 'heard' && (
         <g className="badge" key={needs}>
           <circle cx="83" cy="82" r="14" fill="#fff" stroke={INK} strokeWidth="2.6" />
-          <text x="83" y="89" textAnchor="middle">
+          <text x="83" y="89" textAnchor="middle" fill={INK}>
             {needs}
           </text>
         </g>

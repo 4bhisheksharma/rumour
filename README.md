@@ -1,32 +1,30 @@
-# React + TypeScript + Vite
+<p align="center"><img src="public/favicon.svg" width="88" height="88" alt=""></p>
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+<h1 align="center">Rumour</h1>
 
-Currently, two official plugins are available:
+<p align="center">Catch a rumour before everyone hears it<br><a href="https://rumour.usethisweb.com">rumour.usethisweb.com</a></p>
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+![Six friends joined by lines, three of whom believe Maya sleeps upside down](docs/wide.jpg)
 
-## React Compiler
+Maya got a cat. By lunchtime, Maya got a bat, and by the evening she sleeps upside down. Each turn you can tell one person the truth. Then everyone who’s heard the rumour tells all their friends.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## What you can do
 
-## Expanding the Oxlint configuration
+- Play 60 rumours in six places, plus a new one every day
+- Work out who to tell first. It’s often not the person next in line
+- Meet doubters, sleepers and people with a megaphone
+- Undo a turn, or start again, as often as you want
 
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `tsrs` and editing `.oxlintrc.json`:
+<p align="center"><img src="docs/phone-1.jpg" width="260" alt="A rumour about to reach one more friend"></p>
 
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
-```
+It works on phones, tablets and computers. All the sound is made in the browser, and the speaker button turns it off.
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+## Credits
+
+- Set in Shantell Sans, under the SIL Open Font License, served by way of [Fontsource](https://fontsource.org).
+
+## Licence
+
+© 2026 Abhishek Sharma. All rights reserved. See [LICENSE](LICENSE). The work of others is listed in [licences.txt](public/licences.txt).
+
+Part of [Use This Web](https://usethisweb.com), a collection of small sites.
