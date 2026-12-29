@@ -1,6 +1,6 @@
-import { initializeApp } from 'firebase/app'
+import { initializeApp, setLogLevel } from 'firebase/app'
 import { browserLocalPersistence, browserSessionPersistence, connectAuthEmulator, indexedDBLocalPersistence, initializeAuth, signInAnonymously } from 'firebase/auth'
-import { connectDatabaseEmulator, getDatabase, type Database } from 'firebase/database'
+import { connectDatabaseEmulator, forceWebSockets, getDatabase, type Database } from 'firebase/database'
 import { connectFirestoreEmulator, getFirestore, type Firestore } from 'firebase/firestore/lite'
 
 /** These only say which project to talk to, and every visitor's browser gets them. What anybody may read or write is decided by the rules in the project. */
@@ -42,6 +42,11 @@ const session = {
 /** Tells two tabs of the same browser apart. It stays the same when the page is reloaded. */
 export const tab = session.get('tab') ?? Math.random().toString(36).slice(2, 12).padEnd(10, '0')
 session.set('tab', tab)
+
+// After one lost connection Firebase would go on with a much older way of talking, which newer browsers complain about.
+forceWebSockets()
+// Whatever goes wrong is dealt with where it happens, so it needn't be written in the console as well.
+setLogLevel('error')
 
 const lines = new Map<string, Promise<Line>>()
 

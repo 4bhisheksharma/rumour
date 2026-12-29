@@ -1,4 +1,5 @@
 import type { ComponentType, ReactNode } from 'react'
+import type { Kept } from './record.ts'
 import type { GameId, Over, Room, Round, Seat, State } from './room.ts'
 
 export interface Playing {
@@ -24,7 +25,17 @@ export interface Versus {
   says: string
   /** The first role goes to `round.first`, and the other one to the other player. */
   roles?: readonly [Role, Role]
+  /** For games that can be played in more than one way. The first is how it's played unless they choose another, and `roles` above are left out. */
+  modes?: readonly Mode[]
   how: ReactNode
+  /** For games where both are on the same side: `a` means it went well, and `draw` that it didn't. */
+  coop?: {
+    /** Above the games this player remembers. */
+    past: string
+    line: (kept: Kept) => string
+    /** On the button after a match, by how it went. */
+    again: (well: boolean) => string
+  }
   /** How it ended, for the player at `me`. */
   ending: (over: Over, round: Round, me: Seat, other: string) => Ending
   Play: ComponentType<Playing>
@@ -32,6 +43,19 @@ export interface Versus {
   backdrop?: ReactNode
   press: () => void
   start: () => () => void
+}
+
+export interface Mode {
+  /** Kept with the match: small letters, at most twelve. */
+  id: string
+  name: string
+  says: string
+  roles?: readonly [Role, Role]
+}
+
+/** What this way of playing says, and who does what in it. */
+export function played({ modes, says, roles }: Versus, mode: string | undefined): { id: string; says: string; roles?: readonly [Role, Role] } {
+  return modes ? (modes.find(({ id }) => id === mode) ?? modes[0]) : { id: '', says, roles }
 }
 
 export interface Role {

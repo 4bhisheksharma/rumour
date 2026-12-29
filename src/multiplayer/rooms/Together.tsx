@@ -4,15 +4,16 @@ import { Icon } from '../../kit/Icon.tsx'
 import { recall, remember } from '../../kit/memory.ts'
 import { copy, share } from '../../kit/share.ts'
 import { Sheet } from '../../kit/Sheet.tsx'
-import { beginsAt, type Versus } from './game.ts'
-import { keep, recent, type Kept } from './record.ts'
-import { facing, joinRoom, LONG, makeRoom, playing, RoomError, tidy, upNext, type Room, type Seat, type State, type Trouble } from './room.ts'
+import { beginsAt, played, type Versus } from './game.ts'
+import { forget, keep, recent, type Kept } from './record.ts'
+import { agrees, clearRooms, facing, joinRoom, LONG, makeRoom, playing, RoomError, tidy, upNext, type Room, type Seat, type State, type Trouble } from './room.ts'
 import { useNow } from './useNow.ts'
 
 const troubles: Record<Trouble, string> = {
   none: 'There’s no room with that code. Check it with your friend.',
   full: 'That room already has two people in it.',
   offline: 'Can’t connect. Check your internet and try again.',
+  ours: 'Rooms aren’t opening right now. That’s our fault, not yours. Try again in a few minutes.',
 }
 
 const linked = () => tidy(location.hash)
@@ -28,6 +29,9 @@ function Door({ game, notice, onEnter }: { game: Versus; notice: string; onEnter
   const [busy, setBusy] = useState<'make' | 'join' | null>(known ? 'join' : null)
   const [wrong, setWrong] = useState<{ about: 'name' | 'code' | 'room'; text: string } | null>(notice ? { about: 'room', text: notice } : null)
   const [past, setPast] = useState<Kept[]>([])
+  // Whether there's anything about this person to clear.
+  const [stored, setStored] = useState(() => recall('played', false) || recall('player', '') !== '')
+  const [clearing, setClearing] = useState<'no' | 'asking' | 'busy' | 'failed' | 'done'>('no')
   const nameBox = useRef<HTMLInputElement>(null)
   const codeBox = useRef<HTMLInputElement>(null)
   // Came by a link, so there's only one thing to do here.
@@ -83,6 +87,23 @@ function Door({ game, notice, onEnter }: { game: Versus; notice: string; onEnter
     void enter(how, called, code)
   }
 
+  async function clear() {
+    game.press()
+    setClearing('busy')
+    try {
+      await clearRooms(game.id)
+      await forget(game.id)
+      remember('played', false)
+      remember('player', '')
+      setPast([])
+      setName('')
+      setStored(false)
+      setClearing('done')
+    } catch {
+      setClearing('failed')
+    }
+  }
+
   const count = (result: Kept['result']) => past.filter((one) => one.result === result).length
   const problem = (about: 'name' | 'code' | 'room') =>
     wrong?.about === about && (
@@ -136,18 +157,43 @@ function Door({ game, notice, onEnter }: { game: Versus; notice: string; onEnter
       {past.length > 0 && (
         <section className="past">
           <h3>
-            Your games<span>{[`${count('won')} won`, `${count('lost')} lost`, count('drew') ? `${count('drew')} drawn` : ''].filter(Boolean).join(', ')}</span>
+            {game.coop?.past ?? 'Your games'}
+            {!game.coop && <span>{[`${count('won')} won`, `${count('lost')} lost`, count('drew') ? `${count('drew')} drawn` : ''].filter(Boolean).join(', ')}</span>}
           </h3>
           <ol>
-            {past.slice(0, 5).map(({ id, against, result, note, at }) => (
+            {past.slice(0, 5).map((kept) => ({ ...kept, line: game.coop?.line(kept) })).map(({ id, against, result, note, at, line }) => (
               <li key={id}>
-                <b>{result === 'won' ? `You beat ${against}` : result === 'lost' ? `${against} beat you` : `You drew with ${against}`}</b>
+                <b>{line ?? (result === 'won' ? `You beat ${against}` : result === 'lost' ? `${against} beat you` : `You drew with ${against}`)}</b>
                 <span>{[note, new Date(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })].filter(Boolean).join(', ')}</span>
               </li>
             ))}
           </ol>
         </section>
       )}
+      {stored && (
+        <button type="button" className="quiet-key" disabled={busy !== null} onClick={() => (game.press(), setClearing('asking'))}>
+          Clear my data
+        </button>
+      )}
+      <p className="note" role="status">
+        {clearing === 'done' && 'Your name and your past games are deleted.'}
+      </p>
+      <Sheet open={clearing === 'asking' || clearing === 'busy' || clearing === 'failed'} title="Clear your data?" onClose={() => setClearing((now) => (now === 'busy' || now === 'done' ? now : 'no'))}>
+        <p>This deletes your name, your past games and any rooms you left open. Your friends keep their own. It can’t be undone.</p>
+        {clearing === 'failed' && (
+          <p className="problem" role="alert">
+            That didn’t work. Check your internet and try again.
+          </p>
+        )}
+        <div className="choices">
+          <button type="button" className="key" disabled={clearing === 'busy'} onClick={clear}>
+            {clearing === 'busy' ? 'Clearing…' : 'Clear my data'}
+          </button>
+          <button type="button" className="key plain-key" disabled={clearing === 'busy'} onClick={() => (game.press(), setClearing('no'))}>
+            Keep it
+          </button>
+        </div>
+      </Sheet>
     </div>
   )
 }
@@ -169,11 +215,11 @@ function Lobby({ game, room, state }: { game: Versus; room: Room; state: State }
   // Somebody was here and has gone again.
   const [met, setMet] = useState(Boolean(other))
   if (other && !met) setMet(true)
-  const { match, first } = upNext(state)
+  const { first, mode } = upNext(state)
+  const { id: kind, says, roles } = played(game, mode)
   const last = round && over[round.match]
   const wins = tally(state)
-  // Being ready only counts for the roles that were agreed when it was said.
-  const set = (seat: Seat) => people[seat]?.ready === match && people[seat]?.pick === first
+  const set = (seat: Seat) => agrees(people[seat], state)
   const address = `${location.origin}${location.pathname}#${code}`
 
   useEffect(() => {
@@ -224,17 +270,30 @@ function Lobby({ game, room, state }: { game: Versus; room: Room; state: State }
         <h2>{ended ? ended.title : `${other.name} is here`}</h2>
         <p className="says">{ended ? ended.text : game.says}</p>
       </div>
+      {game.modes && (
+        <div className="modes" role="group" aria-label="What to play next">
+          {game.modes.map(({ id, name }) => (
+            <button key={id} type="button" aria-pressed={id === kind} onClick={() => (game.press(), id !== kind && room.playAs(id))}>
+              {name}
+            </button>
+          ))}
+          {/* After a match they know what they've just played. */}
+          <p aria-live="polite">{(!ended || kind !== played(game, round?.mode).id) && says}</p>
+        </div>
+      )}
       <ul className="people">
         {both.map(({ seat, person, role }) => (
           <li key={seat} className={set(seat) ? 'set' : undefined}>
             <b className="who-is">{seat === me ? 'You' : person.name}</b>
-            <span className="wins" aria-label={`${wins[seat]} won`}>
-              {wins[seat]}
-            </span>
-            {game.roles && (
+            {!game.coop && (
+              <span className="wins" aria-label={`${wins[seat]} won`}>
+                {wins[seat]}
+              </span>
+            )}
+            {roles && (
               <span className="role">
-                <b>{ended ? `Next: ${game.roles[role].name.toLowerCase()}` : game.roles[role].name}</b>
-                {game.roles[role].says}
+                <b>{ended ? `Next: ${roles[role].name.toLowerCase()}` : roles[role].name}</b>
+                {roles[role].says}
               </span>
             )}
             <span className="is-set">{person.away ? 'Not connected' : set(seat) ? 'Ready' : 'Not ready yet'}</span>
@@ -243,9 +302,9 @@ function Lobby({ game, room, state }: { game: Versus; room: Room; state: State }
       </ul>
       <div className="choices">
         <button type="button" className="key" disabled={set(me)} autoFocus={pointer} onClick={() => (game.press(), room.ready(true))}>
-          {set(me) ? `Waiting for ${other.name}` : last ? 'Play again' : 'I’m ready'}
+          {set(me) ? `Waiting for ${other.name}` : last ? (game.coop?.again(last.won !== 'draw') ?? 'Play again') : 'I’m ready'}
         </button>
-        {game.roles &&
+        {roles &&
           (set(me) ? (
             <button type="button" className="key plain-key" onClick={() => (game.press(), room.ready(false))}>
               Wait
@@ -266,11 +325,12 @@ function CountIn({ game, room, state }: { game: Versus; room: Room; state: State
   const round = state.round!
   const left = Math.ceil((beginsAt(round) - now) / 1000)
   if (round.step > 1 || left <= 0) return null
-  const role = game.roles?.[round.first === room.me ? 0 : 1]
+  const { says, roles } = played(game, round.mode)
+  const role = roles?.[round.first === room.me ? 0 : 1]
   return (
     <div className="count-in" role="status">
       <h2>{role ? role.you : 'Get ready'}</h2>
-      <p>{role ? role.says : game.says}</p>
+      <p>{role ? role.says : says}</p>
       <strong key={left} aria-hidden="true">
         {Math.min(3, left)}
       </strong>
@@ -313,7 +373,7 @@ function Inside({ game, room }: { game: Versus; room: Room }) {
     if (!last || !round || !other || began !== round.match || kept.current === round.match || last.how === 'gone') return
     kept.current = round.match
     remember('played', true)
-    const result = last.won === 'draw' ? 'drew' : last.won === room.me ? 'won' : 'lost'
+    const result = game.coop ? (last.won === 'draw' ? 'lost' : 'won') : last.won === 'draw' ? 'drew' : last.won === room.me ? 'won' : 'lost'
     keep(game.id, people[room.me]!.name, { id: `${room.id}-${round.match}`, against: other.name, result, note: game.ending(last, round, room.me, other.name).title.slice(0, 60) }).catch(() => {})
   }, [last, round, other, began, game, room, people])
 
@@ -356,7 +416,7 @@ export default function Together({ game }: { game: Versus }) {
   useEffect(() => {
     if (!room) return
     // The place in the room can go to somebody else after a long time away.
-    const look = () => room.state().lost && out('You left that room, or it’s open in another tab.')
+    const look = () => room.state().lost && out('You’re not in that room any more. It was closed, or it’s open in another tab.')
     look()
     return room.watch(look)
   }, [room, out])
