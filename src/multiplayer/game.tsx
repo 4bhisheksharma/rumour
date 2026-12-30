@@ -1,3 +1,4 @@
+import { Steps } from '../kit/Help.tsx'
 import { Scene } from '../Scene.tsx'
 import * as sound from '../sound.ts'
 import type { Versus } from './rooms/game.ts'
@@ -13,15 +14,16 @@ export const game: Versus = {
     { name: 'Gossip', says: 'Choose who hears it next.', you: 'You spread the rumour' },
   ],
   how: (
-    <>
-      <p>You take turns. Truth tells one person what really happened, and that person won’t believe the rumour or pass it on.</p>
-      <p>Then Gossip picks two people to hear the rumour next. They have to be friends with somebody who already believes it.</p>
-      <ul>
-        <li>Anyone marked 2 waits until two friends believe it.</li>
-        <li>Anyone with a megaphone passes the truth on to all their friends.</li>
-      </ul>
-      <p>When the rumour has nowhere left to go, you swap and play again with the same friends. Whoever’s rumour reached more people wins. You have 30 seconds for each turn.</p>
-    </>
+    <Steps
+      steps={[
+        ['Truth', 'Tells one person what really happened. They won’t believe the rumour.'],
+        ['Gossip', 'Picks two people to hear the rumour next. They must be friends with somebody who believes it.'],
+        ['Swap', 'When the rumour is stuck, you swap sides and play again.'],
+        ['Win', 'Whoever’s rumour reached more people wins. Each turn is 30 seconds.'],
+        ['Marked 2', 'Waits until two friends believe it.'],
+        ['Megaphone', 'Passes the truth on to all their friends.'],
+      ]}
+    />
   ),
   ending({ how, won }, _, me, other) {
     if (how === 'gone') return { title: 'Stopped halfway', text: `${other} lost the connection, so nobody won.` }

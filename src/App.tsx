@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Board } from './Board.tsx'
 import { catching, gather, has, learning, members, mostSaved, size, sleeping, spreading, type Moment } from './group.ts'
 import { Bar } from './kit/Bar.tsx'
+import { Help } from './kit/Help.tsx'
 import { Icon } from './kit/Icon.tsx'
 import { recall, remember } from './kit/memory.ts'
 import { Sheet } from './kit/Sheet.tsx'
@@ -267,7 +268,7 @@ export default function App() {
           </span>
           <Icon name="more" />
         </button>
-        <button type="button" className="tool" aria-label="How to play" title="How to play" onClick={() => setAbout(true)}>
+        <button type="button" className="tool" aria-label="Help" title="Help" onClick={() => setAbout(true)}>
           <Icon name="help" />
         </button>
       </Bar>
@@ -400,17 +401,25 @@ export default function App() {
         <p>A star means nobody could have done better. After number {LEVELS} there are always more.</p>
       </Sheet>
 
-      <Sheet open={about} title="How it spreads" onClose={() => setAbout(false)}>
-        <p>Each turn you tell one person the truth. They won’t believe the rumour, and they won’t pass it on.</p>
-        <p>Then everyone who’s heard it tells every friend they’re joined to by a line. It ends when nobody new can hear it.</p>
-        <ul>
-          <li>Anyone marked 2 waits until two friends have said it.</li>
-          <li>Anyone asleep hears nothing, true or not. The number says how many turns until they wake.</li>
-          <li>Anyone with a megaphone passes the truth on to all their friends as soon as you tell them.</li>
-        </ul>
-        <p>You don’t have to talk to whoever is next in line. Somebody further away is often a better choice.</p>
-        <p>Mathematicians call this the firefighter problem, and they use it to study how to stop fires and diseases as well as gossip.</p>
-      </Sheet>
+      <Help
+        open={about}
+        title="How to play"
+        onClose={() => setAbout(false)}
+        steps={[
+          ['Your turn', 'Tell one person the truth. They won’t believe the rumour or pass it on.'],
+          ['Then it spreads', 'Everyone who believes the rumour tells the friends they’re joined to.'],
+          ['The end', 'It’s over when nobody new can hear it. Save as many as you can.'],
+          ['Marked 2', 'Waits until two friends have said it.'],
+          ['Asleep', 'Hears nothing yet. The number says how many turns are left.'],
+          ['Megaphone', 'Passes the truth on to all their friends.'],
+        ]}
+        more={
+          <>
+            <p>You don’t have to talk to whoever is next in line. Somebody further away is often a better choice.</p>
+            <p>Mathematicians call this the firefighter problem, and use it to study how to stop fires and diseases as well as gossip.</p>
+          </>
+        }
+      />
     </div>
   )
 }

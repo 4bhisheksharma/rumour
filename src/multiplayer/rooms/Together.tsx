@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from 'react'
 import { Bar } from '../../kit/Bar.tsx'
+import { PartOf } from '../../kit/Help.tsx'
 import { Icon } from '../../kit/Icon.tsx'
 import { recall, remember } from '../../kit/memory.ts'
 import { copy, share } from '../../kit/share.ts'
@@ -439,13 +440,14 @@ export default function Together({ game }: { game: Versus }) {
             Leave
           </button>
         )}
-        <button type="button" className="tool" aria-label="How to play" title="How to play" onClick={() => (game.press(), setAbout(true))}>
+        <button type="button" className="tool" aria-label="Help" title="Help" onClick={() => (game.press(), setAbout(true))}>
           <Icon name="help" />
         </button>
       </Bar>
       <main className="room">{room ? <Inside key={room.id} game={game} room={room} /> : <Door key={notice} game={game} notice={notice} onEnter={enter} />}</main>
       <Sheet open={about} title="How to play" onClose={() => setAbout(false)}>
         {game.how}
+        <PartOf />
       </Sheet>
       <Sheet open={asking} title="Leave this room?" onClose={() => setAsking(false)}>
         <p>Your friend stays, and you can come back with the same code.</p>
