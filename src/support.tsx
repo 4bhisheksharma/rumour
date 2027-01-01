@@ -7,6 +7,6 @@ import { Support } from './kit/Support.tsx'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <Support siteName="Rumour" />
+    <Support siteName="Rumour" line="If you hear that I like momo, that one isn’t a rumour." />
   </StrictMode>,
 )

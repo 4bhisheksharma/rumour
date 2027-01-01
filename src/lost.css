@@ -1,0 +1,45 @@
+/* The page for addresses that lead nowhere. */
+.red,
+.gasp {
+  opacity: 0;
+}
+
+.red {
+  transition: opacity 400ms;
+}
+
+.lost[data-on] .red,
+.lost[data-on] .gasp {
+  opacity: 1;
+}
+
+.lost[data-on] .calm {
+  opacity: 0;
+}
+
+.look {
+  animation: peek 5s infinite ease-in-out;
+}
+
+@keyframes peek {
+  0%,
+  40%,
+  90%,
+  100% {
+    transform: none;
+  }
+  50%,
+  80% {
+    transform: translateX(13px);
+  }
+}
+
+.bubble {
+  transform: scale(0);
+  transform-origin: 184px 44px;
+  transition: transform 350ms cubic-bezier(0.3, 1.5, 0.6, 1);
+}
+
+.lost[data-on] .bubble {
+  transform: translate(-34px, -22px) scale(0.9);
+}
